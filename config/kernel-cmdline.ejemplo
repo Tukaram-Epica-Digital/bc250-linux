@@ -1,0 +1,27 @@
+# Parámetros de la línea del kernel para una BC-250. No es un archivo que se copie
+# tal cual: añade a tu línea actual solo lo que necesites, un parámetro cada vez.
+#
+# Dónde se edita, según el gestor de arranque:
+#   GRUB          /etc/default/grub  (GRUB_CMDLINE_LINUX_DEFAULT)
+#                 y después: sudo grub-mkconfig -o /boot/grub/grub.cfg
+#   systemd-boot  /etc/kernel/cmdline  o  la línea "options" de /boot/loader/entries/*.conf
+#   Limine        /etc/default/limine  o  /boot/limine.conf, según la instalación
+#
+# Mira antes qué tienes:  cat /proc/cmdline
+# Conserva siempre una entrada de arranque sin tus cambios para poder volver.
+
+# --- 40 CU, solo con el kernel cachyos-bc250 (docs/06-40-cu.md) ---
+amdgpu.bc250_cc_write_mode=3
+# Máscara por grupo, opcional. Cuatro valores, uno por grupo; 0x1f = las cinco
+# parejas de CU del grupo activas. Baja bits para desactivar parejas defectuosas.
+# amdgpu.bc250_cc_wgp_mask=0x1f,0x1f,0x1f,0x1f
+
+# --- Memoria compartida, alternativa a config/modprobe.d/bc250-memoria.conf ---
+# amdgpu.gttsize=14750 ttm.pages_limit=3959290 ttm.page_pool_size=3959290
+
+# --- Opcional, con coste de seguridad (docs/02-sistema.md) ---
+# mitigations=off
+
+# --- NUNCA ---
+#   amd_iommu=on     el IOMMU no funciona en esta placa
+#   nomodeset        solo durante la instalación; con él no hay aceleración

@@ -1,0 +1,15 @@
+# Capturas de la máquina: revísalas antes de publicarlas y añádelas a mano si procede
+captura/
+
+# Registros de pruebas
+*.log
+bc250-watch-*.csv
+overclock.conf
+
+# Imágenes de BIOS: no se redistribuyen desde aquí
+*.rom
+*.ROM
+*.bin
+
+__pycache__/
+tests/tmp/

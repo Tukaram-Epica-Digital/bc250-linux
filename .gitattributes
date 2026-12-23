@@ -1,0 +1,2 @@
+# Finales de línea LF siempre: los scripts no funcionan en Linux con CRLF
+* text=auto eol=lf

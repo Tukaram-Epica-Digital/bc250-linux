@@ -1,0 +1,43 @@
+# /etc/cyan-skillfish-governor-smu/config.toml
+#
+# Punto de partida conservador para el gobernador de GPU.
+#
+# ESTE ARCHIVO ES ORIENTATIVO. Parte del config.toml que instala tu versión del
+# paquete y cambia en él solo los valores que aparecen aquí: los nombres de
+# secciones y claves pueden variar entre versiones. Las secciones y valores de
+# abajo son los que la documentación comunitaria daba como predeterminados en
+# diciembre de 2026, con una sola diferencia: el máximo baja de 1850 a 1500 MHz.
+#
+# Por qué 1500 MHz: es la frecuencia de serie y el punto recomendado con 40 CU.
+# Sube el máximo solo después de pasar docs/08-estabilidad.md, de 25 en 25 MHz.
+#
+# Tras cambiarlo: sudo systemctl restart cyan-skillfish-governor-smu
+
+[frequency-range]
+min = 1000
+max = 1500        # predeterminado del paquete: 1850
+
+[load-target]
+upper = 0.65      # sube de frecuencia por encima del 65 % de carga
+lower = 0.50      # baja por debajo del 50 %
+
+[temperature]
+throttling = 85            # reduce frecuencia a 85 C
+throttling_recovery = 75   # la recupera a 75 C
+
+[gpu]
+set-method = "smu"
+
+# Límites de voltaje que no hay que cruzar al añadir puntos propios:
+#   nunca menos de 700 mV (la GPU se queda bloqueada a 1500 MHz)
+#   no superar 1129 mV
+#
+# Puntos de frecuencia/voltaje que trae el paquete, como referencia:
+#    500 MHz  700 mV
+#   1000 MHz  800 mV
+#   1175 MHz  850 mV
+#   1500 MHz  900 mV
+#   1600 MHz  910 mV
+#   1700 MHz  920 mV
+#   1850 MHz  930 mV
+#   2000 MHz  960 mV

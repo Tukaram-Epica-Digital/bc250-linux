@@ -1,0 +1,177 @@
+# Pasos de la guía en formato legible por máquina.
+#
+# quien:        humano = físico o de BIOS, lo ejecuta y lo confirma una persona
+#               agente = lo puede ejecutar un agente con la persona informada
+# riesgo:       bajo | medio | alto
+# comprobacion: ids de ./scripts/bc250-doctor.sh --json que deben estar en PASS.
+#               Lista vacía = no hay comprobación automática; lo confirma la persona.
+# argumentos:   opciones extra para bc250-doctor.sh en ese paso
+# requiere:     pasos que deben estar completos antes
+
+version: 1
+revisado: 2026-12-23
+
+pasos:
+  - id: hardware
+    titulo: Hardware, alimentación y refrigeración
+    doc: docs/00-hardware.md
+    quien: humano
+    riesgo: alto
+    reversible: no
+    requiere: []
+    comprobacion: []
+    confirma_humano:
+      - Polaridad del conector de 8 pines verificada contra la documentación de pines
+      - Fuente con 300 W o más en 12 V y cable de 16 AWG o más grueso
+      - Todos los ventiladores giran
+      - Imagen por DisplayPort directo
+
+  - id: bios
+    titulo: BIOS modificada y ajustes
+    doc: docs/01-bios.md
+    quien: humano
+    riesgo: alto
+    reversible: solo con copia previa de la BIOS
+    requiere: [hardware]
+    comprobacion: [iommu]
+    confirma_humano:
+      - Copia de la BIOS original guardada y verificada
+      - Integrated Graphics Controller = Forced
+      - UMA Mode = UMA_SPECIFIED, UMA Frame Buffer Size = 512MB
+      - IOMMU = Disabled
+      - CMOS borrada tras el flasheo
+
+  - id: sistema
+    titulo: CachyOS, kernel, Mesa y memoria
+    doc: docs/02-sistema.md
+    quien: agente
+    riesgo: bajo
+    reversible: sí
+    requiere: [bios]
+    comprobacion: [placa, kernel, cmdline, mesa, memoria]
+
+  - id: gobernador
+    titulo: Gobernador de la GPU
+    doc: docs/03-gobernador-gpu.md
+    quien: agente
+    riesgo: bajo
+    reversible: sí
+    requiere: [sistema]
+    comprobacion: [gobernador]
+
+  - id: sensores
+    titulo: Sensores y ventiladores
+    doc: docs/04-sensores-ventiladores.md
+    quien: agente
+    riesgo: bajo
+    reversible: sí
+    requiere: [sistema]
+    comprobacion: [sensores, temperatura]
+
+  - id: linea-base
+    titulo: Línea base de estabilidad con la placa de serie
+    doc: docs/08-estabilidad.md
+    quien: agente
+    riesgo: bajo
+    reversible: sí
+    requiere: [gobernador, sensores]
+    comprobacion: [diario, btrfs, temperatura]
+    confirma_humano:
+      - Memtest86+ desde USB, 4 pasadas sin errores
+      - Sesión de uso real sin cuelgues ni defectos de imagen
+
+  - id: ocho-nucleos
+    titulo: Desbloqueo de 8 núcleos
+    doc: docs/05-8-nucleos.md
+    quien: agente
+    riesgo: medio
+    reversible: sí, con un arranque en frío mientras no se instale como servicio
+    requiere: [linea-base]
+    argumentos: [--expect-cores, "8"]
+    comprobacion: [nucleos, diario, temperatura]
+    despues: [validar]
+
+  - id: cuarenta-cu
+    titulo: Desbloqueo de 40 CU
+    doc: docs/06-40-cu.md
+    quien: agente
+    riesgo: medio
+    reversible: sí
+    requiere: [linea-base, gobernador, sensores]
+    argumentos: [--expect-cu, "40"]
+    comprobacion: [cu, diario, temperatura]
+    despues: [validar]
+    notas:
+      - Usar un solo método de activación; no mezclar el gestor en caliente con el arranque
+      - Limitar el gobernador a 1500 MHz antes de activar
+      - Si hay corrupción de imagen, volver a 24 CU
+
+  - id: overclock
+    titulo: Overclock y undervolt
+    doc: docs/07-cpu-oc-undervolt.md
+    quien: agente
+    riesgo: alto
+    reversible: sí, mientras no se instale como servicio
+    opcional: true
+    requiere: [linea-base]
+    comprobacion: [diario, btrfs, temperatura]
+    despues: [validar]
+    notas:
+      - Un parámetro cada vez
+      - Aplicar sin instalar hasta completar la validación
+      - Retroceder un escalón desde el último punto que pasó
+
+  - id: validar
+    titulo: Validación tras cada cambio
+    doc: docs/08-estabilidad.md
+    quien: agente
+    riesgo: bajo
+    reversible: sí
+    requiere: []
+    comprobacion: [diario, btrfs, temperatura]
+    confirma_humano:
+      - Prueba de memoria sin errores
+      - Imagen sin artefactos durante la prueba de GPU
+      - Sesión de uso real sin cuelgues
+
+  - id: juegos
+    titulo: Jugar y medir
+    doc: docs/09-juegos.md
+    doc_extra: docs/10-medicion.md
+    quien: agente
+    riesgo: bajo
+    reversible: sí
+    requiere: [linea-base]
+    comprobacion: [diario]
+
+limites:
+  gpu_mv_min: 700
+  gpu_mv_max: 1129
+  cpu_vid_mv_recomendado_max: 1300
+  cpu_vid_mv_max: 1325
+  gpu_temp_c_mantener: 85
+  gpu_temp_c_parar: 90
+  cpu_temp_c_mantener: 85
+  cpu_temp_c_parar: 95
+  kernel_min: "6.12"
+  kernel_malos: ["6.15.0-6.15.6", "6.17.8-6.17.10"]
+  mesa_min: "25.1.0"
+  mesa_malas: ["26.2.0"]
+  cmdline_prohibido: ["amd_iommu=on", "nomodeset"]
+
+parar_si:
+  - Oops, BUG o «Corrupted page table» en el diario del kernel
+  - Error de comprobación de máquina (mce)
+  - Reinicio de la GPU o errores de amdgpu
+  - Error de memoria o fallo de verificación de stress-ng
+  - Un contador de Btrfs aumenta o aparece un aviso de suma incorrecta
+  - Temperatura por encima del límite de parada
+  - Apagado o reinicio no solicitado
+
+nunca:
+  - Flashear la BIOS sin que lo ejecute y lo confirme una persona
+  - Indicar o modificar conexiones de alimentación
+  - btrfs check --repair
+  - Borrar contadores de errores
+  - Instalar un overclock como servicio antes de la validación completa
+  - Facilitar la obtención de copias de juegos
